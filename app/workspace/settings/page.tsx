@@ -3,12 +3,13 @@ import {notFound} from 'next/navigation';
 import {sql} from 'drizzle-orm';
 import {getDb} from '../../../lib/db';
 import {requireOwner,findBusiness} from '../../../lib/business';
-import {saveSettings,saveBank,archiveBank,saveNumbering} from './actions';
+import {saveSettings,saveBank,archiveBank,saveNumbering,saveNumbering} from './actions';
 export const dynamic='force-dynamic';
 export default async function Settings({searchParams}:{searchParams:Promise<{business?:string,edit?:string}>}){
  const owner=await requireOwner(),{business='',edit}=await searchParams;if(!await findBusiness(owner,business))notFound();
  const profile=(await getDb().execute(sql`select name,brand_primary,brand_secondary,locale,timezone,date_format,currency from business where id=${business}::uuid and owner_id=${owner}`)).rows[0];if(!profile)notFound();
  const accounts=(await getDb().execute(sql`select id,label,bank_name,account_holder,account_number,routing_details,currency from business_payment_account where business_id=${business}::uuid and owner_id=${owner} and archived_at is null order by label`)).rows;
+ const sequences=(await getDb().execute(sql`select kind,prefix,next_number::text from document_sequence where business_id=${business}::uuid and owner_id=${owner}`)).rows;
  const current=edit?accounts.find(a=>a.id===edit):undefined;if(edit&&!current)notFound();
  const sequences=(await getDb().execute(sql`select kind,prefix,next_number::text from document_sequence where business_id=${business}::uuid and owner_id=${owner}`)).rows;
  const base='/workspace/settings?business='+business;
