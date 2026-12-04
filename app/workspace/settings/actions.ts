@@ -31,10 +31,3 @@ export async function saveNumbering(form:FormData){
  redirect('/workspace/settings?business='+id)
 }
 
-export async function saveNumbering(form:FormData){
- const owner=await requireOwner(),business=String(form.get('business'));if(!await findBusiness(owner,business))notFound();
- const entries=(['invoice','receipt','payslip'] as const).map(kind=>({kind,prefix:String(form.get(kind)||'').trim()}));
- if(entries.some(e=>! /^[A-Za-z0-9-]{1,20}$/.test(e.prefix)))throw Error('Use 1–20 letters, numbers or hyphens for each prefix');
- await getDb().transaction(async tx=>{for(const e of entries){await tx.execute(sql`insert into document_sequence(business_id,owner_id,kind,prefix,next_number) values(${business}::uuid,${owner},${e.kind},${e.prefix},1) on conflict(business_id,kind) do update set prefix=excluded.prefix where document_sequence.owner_id=${owner}`)}});
- redirect('/workspace/settings?business='+business);
-}
