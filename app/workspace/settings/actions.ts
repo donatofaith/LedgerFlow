@@ -21,3 +21,12 @@ export async function saveBank(form:FormData){
  redirect('/workspace/settings?business='+id)
 }
 export async function archiveBank(form:FormData){const owner=await requireOwner(),id=String(form.get('business')),account=String(form.get('account'));if(!await findBusiness(owner,id)||! /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(account))notFound();await getDb().execute(sql`update business_payment_account set archived_at=now() where id=${account}::uuid and business_id=${id}::uuid and owner_id=${owner}`);redirect('/workspace/settings?business='+id)}
+
+export async function saveNumbering(form:FormData){
+ const owner=await requireOwner(),id=String(form.get('business'));if(!await findBusiness(owner,id))notFound();
+ const kind=String(form.get('kind')),prefix=String(form.get('prefix')).trim(),next=String(form.get('next')).trim();
+ if(!['invoice','receipt'].includes(kind)||! /^[A-Za-z0-9-]{1,20}$/.test(prefix)||! /^[1-9][0-9]{0,11}$/.test(next))throw new Error('Invalid document numbering');
+ const result=await getDb().execute(sql`insert into document_sequence(business_id,owner_id,kind,prefix,next_number) values(${id}::uuid,${owner},${kind},${prefix},${next}::bigint) on conflict(business_id,kind) do update set prefix=excluded.prefix,next_number=excluded.next_number where document_sequence.owner_id=${owner} and document_sequence.next_number<=excluded.next_number returning kind`);
+ if(!result.rows.length)throw new Error('Numbering cannot move backwards');
+ redirect('/workspace/settings?business='+id)
+}
