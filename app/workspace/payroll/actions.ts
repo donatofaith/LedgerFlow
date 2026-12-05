@@ -2,6 +2,7 @@
 import {sql} from 'drizzle-orm';
 import {notFound,redirect} from 'next/navigation';
 import {requireOwner,findBusiness} from '../../../lib/business';
+import {consumeDocument} from '../../../lib/billing';
 import {getDb} from '../../../lib/db';
 import {payrollTotals} from '../../../lib/payroll.mjs';
 const uuid=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -22,6 +23,7 @@ export async function savePayslip(f:FormData){
 export async function issuePayslip(f:FormData){const {owner,business}=await context(f),id=field(f,'id');if(!uuid.test(id))notFound();await getDb().transaction(async tx=>{
  const row=(await tx.execute(sql`select p.id,p.revises_id,p.state,p.currency,p.period_type,p.period_start::text,p.period_end::text,p.payment_date::text,p.basic_minor::text,p.earnings,p.deductions,p.gross_minor::text,p.deduction_minor::text,p.net_minor::text,p.notes,e.archived_at,e.employment_status,e.currency as employee_currency,jsonb_build_object('name',e.name,'staff_id',e.staff_id,'job_title',e.job_title,'department',e.department,'employment_type',e.employment_type) as employee,jsonb_build_object('name',b.name,'address',b.address,'country',b.country,'brand_primary',b.brand_primary,'brand_secondary',b.brand_secondary,'logo_key',b.logo_key,'document_template',b.document_template) as business from payslip p join employee e on e.id=p.employee_id and e.business_id=p.business_id and e.owner_id=p.owner_id join business b on b.id=p.business_id and b.owner_id=p.owner_id where p.id=${id}::uuid and p.business_id=${business}::uuid and p.owner_id=${owner} for update of p,e`)).rows[0];if(!row)notFound();if(row.state!=='draft')return;if(row.archived_at||row.employment_status!=='active'||row.employee_currency!==row.currency)throw Error('Employee is no longer eligible');
  if(row.revises_id){const original=(await tx.execute(sql`select state,employee_id,period_start::text,period_end::text from payslip where id=${String(row.revises_id)}::uuid and business_id=${business}::uuid and owner_id=${owner} for update`)).rows[0];if(!original||original.state!=='issued')throw Error('Original payslip is no longer issued');await tx.execute(sql`update payslip set state='cancelled',cancelled_at=now(),updated_at=now() where id=${String(row.revises_id)}::uuid and business_id=${business}::uuid and owner_id=${owner} and state='issued'`)}
+ await consumeDocument(tx,owner,'payslip');
  const seq=(await tx.execute(sql`insert into document_sequence(business_id,owner_id,kind,prefix,next_number) values(${business}::uuid,${owner},'payslip','PAY',2) on conflict(business_id,kind) do update set next_number=document_sequence.next_number+1 where document_sequence.owner_id=${owner} returning prefix,next_number-1 as n`)).rows[0];if(!seq)throw Error('Number allocation failed');const number=String(seq.prefix)+'-'+String(seq.n).padStart(6,'0');
  await tx.execute(sql`update payslip set state='issued',number=${number},snapshot=${JSON.stringify({...row,number})}::jsonb,issued_at=now(),updated_at=now() where id=${id}::uuid and business_id=${business}::uuid and owner_id=${owner} and state='draft'`)
  });redirect(url(business,id))}
