@@ -1,0 +1,1 @@
+export default function Brand({dark=false}:{dark?:boolean}){return <span className="ledger-brand" aria-label="LedgerFlow"><img src="/brand/mark.svg" alt="" width="42" height="38"/><span style={{color:dark?'#f3e7d3':'#103e32'}}>Ledger<span style={{color:dark?'#a9c5a6':'#087f6b'}}>Flow</span></span></span>}
