@@ -1,5 +1,6 @@
 'use server';
 import {requireOwner,findBusiness} from '../../../lib/business';
+import {storeLogo} from '../../../lib/logo-storage';
 import {getDb} from '../../../lib/db';
 import {sql} from 'drizzle-orm';
 import {notFound,redirect} from 'next/navigation';
@@ -32,3 +33,6 @@ export async function saveNumbering(form:FormData){
  redirect('/workspace/settings?business='+id)
 }
 
+
+export async function saveLogo(form:FormData){const owner=await requireOwner(),business=String(form.get('business')??'');if(!await findBusiness(owner,business))notFound();const file=form.get('logo');if(!(file instanceof File))throw Error('Choose a logo');const key=await storeLogo(business,file);await getDb().execute(sql`update business set logo_key=${key},updated_at=now() where id=${business}::uuid and owner_id=${owner}`);redirect('/workspace/settings?business='+business)}
+export async function removeLogo(form:FormData){const owner=await requireOwner(),business=String(form.get('business')??'');if(!await findBusiness(owner,business))notFound();await getDb().execute(sql`update business set logo_key=null,updated_at=now() where id=${business}::uuid and owner_id=${owner}`);redirect('/workspace/settings?business='+business)}

@@ -1,0 +1,11 @@
+import 'server-only';
+import {S3Client,PutObjectCommand,GetObjectCommand} from '@aws-sdk/client-s3';
+import {randomUUID} from 'node:crypto';
+import sharp from 'sharp';
+const max=750*1024;
+export function storageReady(){return Boolean(process.env.R2_ACCOUNT_ID&&process.env.R2_ACCESS_KEY_ID&&process.env.R2_SECRET_ACCESS_KEY&&process.env.R2_BUCKET)}
+function client(){if(!storageReady())throw Error('Private logo storage is not configured');const account=process.env.R2_ACCOUNT_ID!;if(!/^[a-f0-9]{32}$/i.test(account))throw Error('Invalid R2 account');return new S3Client({region:'auto',endpoint:'https://'+account+'.r2.cloudflarestorage.com',credentials:{accessKeyId:process.env.R2_ACCESS_KEY_ID!,secretAccessKey:process.env.R2_SECRET_ACCESS_KEY!}})}
+const bucket=()=>process.env.R2_BUCKET!;
+function validKey(business:string,key:string){return /^[0-9a-f-]{36}$/i.test(business)&&key.startsWith('logos/'+business+'/')&&/^[0-9a-f-]{36}\.png$/i.test(key.slice(('logos/'+business+'/').length))}
+export async function storeLogo(business:string,file:File){if(!file.size||file.size>max||!['image/png','image/jpeg'].includes(file.type))throw Error('Choose a PNG or JPEG under 750 KB');const source=Buffer.from(await file.arrayBuffer());const image=sharp(source,{limitInputPixels:4000000,failOn:'error'});const info=await image.metadata();if(!['png','jpeg'].includes(info.format??'')||(info.pages??1)>1)throw Error('Unsupported logo image');const clean=await image.rotate().resize(600,600,{fit:'inside',withoutEnlargement:true}).png().toBuffer();if(clean.length>2*1024*1024)throw Error('Processed logo exceeds size limit');const key='logos/'+business+'/'+randomUUID()+'.png';await client().send(new PutObjectCommand({Bucket:bucket(),Key:key,Body:clean,ContentType:'image/png',CacheControl:'private, no-store'}));return key}
+export async function readLogo(business:string,key:unknown){if(typeof key!=='string'||!validKey(business,key))throw Error('Invalid logo reference');const r=await client().send(new GetObjectCommand({Bucket:bucket(),Key:key}));if(!r.Body||!r.ContentLength||r.ContentLength>2*1024*1024||r.ContentType!=='image/png')throw Error('Invalid stored logo');const bytes=await r.Body.transformToByteArray();if(bytes.length>2*1024*1024)throw Error('Stored logo exceeds size limit');return Buffer.from(bytes)}
