@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS auth_resend_guard (email_hash text PRIMARY KEY, next_allowed_at timestamptz NOT NULL);
