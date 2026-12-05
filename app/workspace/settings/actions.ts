@@ -25,7 +25,7 @@ export async function archiveBank(form:FormData){const owner=await requireOwner(
 export async function saveNumbering(form:FormData){
  const owner=await requireOwner(),id=String(form.get('business'));if(!await findBusiness(owner,id))notFound();
  const kind=String(form.get('kind')),prefix=String(form.get('prefix')).trim(),next=String(form.get('next')).trim();
- if(!['invoice','receipt'].includes(kind)||! /^[A-Za-z0-9-]{1,20}$/.test(prefix)||! /^[1-9][0-9]{0,11}$/.test(next))throw new Error('Invalid document numbering');
+ if(!['invoice','receipt','payslip'].includes(kind)||! /^[A-Za-z0-9-]{1,20}$/.test(prefix)||! /^[1-9][0-9]{0,11}$/.test(next))throw new Error('Invalid document numbering');
  const result=await getDb().execute(sql`insert into document_sequence(business_id,owner_id,kind,prefix,next_number) values(${id}::uuid,${owner},${kind},${prefix},${next}::bigint) on conflict(business_id,kind) do update set prefix=excluded.prefix,next_number=excluded.next_number where document_sequence.owner_id=${owner} and document_sequence.next_number<=excluded.next_number returning kind`);
  if(!result.rows.length)throw new Error('Numbering cannot move backwards');
  redirect('/workspace/settings?business='+id)
