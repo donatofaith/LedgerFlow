@@ -5,10 +5,11 @@ import {sql} from 'drizzle-orm';
 import {notFound,redirect} from 'next/navigation';
 export async function saveSettings(form:FormData){
  const owner=await requireOwner(),id=String(form.get('business'));if(!await findBusiness(owner,id))notFound();
+ const template=String(form.get('template')??'classic');if(!['classic','editorial'].includes(template))throw Error('Invalid template');
  const primary=String(form.get('primary')),secondary=String(form.get('secondary')),locale=String(form.get('locale')),timezone=String(form.get('timezone')),date=String(form.get('date_format'));
  if(!/^#[0-9a-f]{6}$/i.test(primary)||!/^#[0-9a-f]{6}$/i.test(secondary)||!['YYYY-MM-DD','DD/MM/YYYY','MM/DD/YYYY'].includes(date))throw new Error('Invalid settings');
  try{if(!Intl.DateTimeFormat.supportedLocalesOf([locale]).length)throw new Error();new Intl.DateTimeFormat(locale,{timeZone:timezone})}catch{throw new Error('Invalid regional settings')}
- await getDb().execute(sql`update business set brand_primary=${primary},brand_secondary=${secondary},locale=${locale},timezone=${timezone},date_format=${date},updated_at=now() where id=${id}::uuid and owner_id=${owner}`);
+ await getDb().execute(sql`update business set document_template=${template},brand_primary=${primary},brand_secondary=${secondary},locale=${locale},timezone=${timezone},date_format=${date},updated_at=now() where id=${id}::uuid and owner_id=${owner}`);
  redirect('/workspace/settings?business='+id)
 }
 export async function saveBank(form:FormData){
