@@ -1,8 +1,14 @@
 import 'server-only';
-export async function sendAuthEmail(to:string,kind:'verify'|'reset',url:string){
+const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+export async function sendAuthEmail(to:string,kind:'verify'|'reset',url:string,name='',otp?:string){
  const key=process.env.BREVO_API_KEY,from=process.env.AUTH_EMAIL_FROM;
  if(!key||!from)throw new Error('Email delivery is not configured');
- const subject=kind==='verify'?'Verify your LedgerFlow email':'Reset your LedgerFlow password';
- const response=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':key,'Content-Type':'application/json'},body:JSON.stringify({sender:{email:from,name:'LedgerFlow'},to:[{email:to}],subject,textContent:subject+'\n\n'+url+'\n\nIf you did not request this, ignore this email.'})});
+ const first=name.trim().split(/\s+/)[0]||'there', verify=kind==='verify',subject=verify?'Your LedgerFlow verification code':'Reset your LedgerFlow password';
+ const title=verify?'Your workspace awaits.':'Back to your business.';
+ const message=verify?'Confirm your email to bring your business finances into one workspace.':'Use the button below to choose a new password for your LedgerFlow account.';
+ const base=new URL(process.env.BETTER_AUTH_URL!);const destination=new URL(url);if(destination.origin!==base.origin)throw Error('Invalid authentication link');
+ const code=otp?'<div style="font:700 30px Arial;letter-spacing:5px;background:#edf1e8;padding:18px;text-align:center;border-radius:8px;color:#17382f">'+esc(otp)+'</div><p style="text-align:center;font-size:13px">Your code expires in 10 minutes.</p>':'';
+ const html='<div style="background:#e9ede7;padding:24px 12px;font:16px Arial,sans-serif;color:#17382f"><div style="max-width:520px;margin:auto;background:#fffdf8;border-radius:16px;padding:32px"><div style="text-align:center"><img src="'+esc(base.origin+'/brand/mark.svg')+'" alt="" width="48" height="43"><div style="font-size:27px;font-weight:bold;color:#087f6b">LedgerFlow</div><p style="font-size:10px;letter-spacing:3px">BUSINESS FINANCE</p></div><hr style="border:0;border-top:1px solid #ddd8c9"><h1 style="font:normal 32px Georgia,serif;text-align:center">'+title+'</h1><p>Hey, '+esc(first)+',</p><p style="line-height:1.7">'+message+'</p>'+code+'<p style="text-align:center;margin:28px 0"><a href="'+esc(url)+'" style="display:inline-block;background:#087f6b;color:#fff;text-decoration:none;padding:15px 28px;border-radius:8px;font-weight:bold">'+(verify?'Verify my email':'Reset my password')+'</a></p><p style="line-height:1.6">See you in your workspace,<br>The LedgerFlow Team</p><hr style="border:0;border-top:1px solid #ddd8c9"><p style="font-size:12px;color:#566b60;text-align:center">If you did not request this, ignore this email. Never share verification codes.</p><p style="font-size:12px;text-align:center">© LedgerFlow</p></div></div>';
+ const response=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':key,'Content-Type':'application/json'},body:JSON.stringify({sender:{email:from,name:'LedgerFlow'},to:[{email:to}],subject,htmlContent:html,textContent:'Hey, '+first+',\n\n'+message+(otp?'\nVerification code: '+otp+' (expires in 10 minutes)':'')+'\n\n'+url+'\n\nIf you did not request this, ignore this email.'})});
  if(!response.ok)throw new Error('Email delivery failed');
 }
