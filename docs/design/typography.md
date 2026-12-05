@@ -1,3 +1,5 @@
 # Typography direction
 Reference board: Paradiso, Bropella, Liber, Raks, Ardent, Carl Brown, Narnia, Silver Garden, Beckan, Sometimes; second board shows custom expressive lettering, not necessarily distributable fonts.
 For LedgerFlow and similar professional products, use expressive editorial serif headings (Fraunces or licensed equivalent of Bropella/Narnia), restrained italics, and neutral sans-serif (Manrope/Inter) for forms, tables, navigation and financial figures. Avoid heavily distorted display lettering for financial data. Reserve experimental letterforms for campaigns or wordmark explorations. Verify web and commercial licenses before installing reference fonts. Use tabular numerals and accessible contrast. Do not assume screenshots confer font rights.
+
+Workspace implementation: Fraunces and Manrope through Next.js font optimization, with self-hosted build output and fallback stacks. Both are SIL OFL 1.1: https://github.com/google/fonts/tree/main/ofl/fraunces and https://github.com/google/fonts/tree/main/ofl/manrope. Scope typography to the workspace; public landing page remains unchanged.
