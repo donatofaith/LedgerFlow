@@ -8,7 +8,7 @@ import {saveCustomer,archiveCustomer} from './actions';
 export const dynamic='force-dynamic';
 export default async function Customers({searchParams}:{searchParams:Promise<{business?:string,q?:string,edit?:string,archived?:string,history?:string}>}){
  const owner=await requireOwner(),{business='',q='',edit,archived,history}=await searchParams;const profile=await findBusiness(owner,business);if(!profile)notFound();
- const rows=(await getDb().execute(sql`select id,name,email,phone,archived_at from customer where owner_id=${owner} and business_id=${business}::uuid and (archived_at is not null)=${archived==='yes'} and (name ilike ${'%'+q.slice(0,200)+'%'} or email ilike ${'%'+q.slice(0,200)+'%'}) order by name limit 200`)).rows;
+ const rows=(await getDb().execute(sql`select id,name,email,phone,archived_at from customer where owner_id=${owner} and business_id=${business}::uuid and (archived_at is not null)=${archived==='yes'} and (name ilike ${'%'+q.slice(0,200)+'%'} or email ilike ${'%'+q.slice(0,200)+'%'} or phone ilike ${'%'+q.slice(0,200)+'%'}) order by name limit 200`)).rows;
  let current:Record<string,unknown>|undefined;if(edit){if(!/^[0-9a-f-]{36}$/i.test(edit))notFound();current=(await getDb().execute(sql`select * from customer where id=${edit}::uuid and owner_id=${owner} and business_id=${business}::uuid and archived_at is null`)).rows[0];if(!current)notFound()}
  const base='/workspace/customers?business='+business;
  let financials:Record<string,unknown>[]=[];let payments:Record<string,unknown>[]=[];let person:Record<string,unknown>|undefined;
