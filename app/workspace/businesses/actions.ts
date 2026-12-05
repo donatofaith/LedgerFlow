@@ -13,6 +13,6 @@ export async function saveBusiness(form:FormData){
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('Invalid email');
  if(website&&!/^https?:\/\//i.test(website))throw new Error('Website must use HTTP or HTTPS');
  if(id){if(!await findBusiness(owner,id))notFound();await getDb().execute(sql`update business set name=${name},country=${country},currency=${currency},email=${email},phone=${phone},address=${address},city=${city},state=${state},website=${website},registration_id=${registration},tax_id=${tax},updated_at=now() where id=${id}::uuid and owner_id=${owner}`)}
- else{await getDb().execute(sql`insert into business(owner_id,name,country,currency,email,phone,address,city,state,website,registration_id,tax_id) values(${owner},${name},${country},${currency},${email},${phone},${address},${city},${state},${website},${registration},${tax})`)}
+ else{const created=await getDb().execute(sql`insert into business(owner_id,name,country,currency,email,phone,address,city,state,website,registration_id,tax_id) values(${owner},${name},${country},${currency},${email},${phone},${address},${city},${state},${website},${registration},${tax}) returning id`);revalidatePath('/workspace');redirect('/workspace?business='+String(created.rows[0].id))}
  revalidatePath('/workspace/businesses');redirect('/workspace/businesses')
 }
