@@ -37,3 +37,16 @@ jobs:
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: '1'
+      - run: npx playwright install --with-deps chromium
+      - name: Local browser smoke tests
+        env:
+          DATABASE_URL: postgresql://ledgerflow_test:local_test_only@127.0.0.1:5432/ledgerflow_test
+          BETTER_AUTH_SECRET: local-test-secret-not-for-production-1234567890
+          BETTER_AUTH_URL: http://127.0.0.1:3000
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/ledgerflow-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/auth >/dev/null; then break; fi
+            sleep 1
+          done
+          npx playwright test tests/workspace-browser.spec.ts --workers=1
