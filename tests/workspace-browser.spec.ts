@@ -19,6 +19,7 @@ for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
 }
 
 test('authenticated onboarding, business switching and customer creation',async({page,request})=>{
+ test.setTimeout(120000);
  // Only on the disposable CI database. No external email or live credentials.
  const pg=await import('pg');
  const url=process.env.DATABASE_URL;
@@ -38,8 +39,8 @@ test('authenticated onboarding, business switching and customer creation',async(
  await expect(page.locator('.workspace-nav').getByText('No business yet')).toHaveCount(0);
  await page.locator('.workspace-nav').getByRole('link',{name:'Create your first business'}).click();
  await page.getByLabel('Business name').fill('Test Studio');
- await page.getByLabel('Country',{exact:true}).selectOption('Nigeria');
- await page.getByLabel('Default currency').selectOption('NGN');
+ await page.locator('select[name=country]').selectOption('Nigeria');
+ await page.locator('select[name=currency]').selectOption('NGN');
  await page.getByRole('button',{name:'Create business',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Test Studio',exact:true})).toBeVisible();
  await expect(page.locator('.workspace-business-current')).toContainText('Test Studio');
@@ -48,11 +49,47 @@ test('authenticated onboarding, business switching and customer creation',async(
  await page.getByLabel('Customer name').fill('Test Customer');
  await page.getByRole('button',{name:'Save customer'}).click();
  await expect(page.getByText('Test Customer',{exact:true})).toBeVisible();
+
+ await page.locator('.workspace-nav').getByRole('link',{name:'Invoices & payments',exact:true}).click();
+ await page.locator('select[name=customer]').selectOption({label:'Test Customer'});
+ await page.getByLabel('Description',{exact:true}).fill('Design services');
+ await page.getByLabel('Unit price',{exact:true}).fill('1000');
+ await page.getByRole('button',{name:'Save draft',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Issue invoice',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Issue invoice',exact:true}).click();
+ await expect(page.getByRole('link',{name:'Download PDF',exact:true})).toBeVisible();
+ const invoicePdf=await page.request.get((await page.getByRole('link',{name:'Download PDF',exact:true}).getAttribute('href'))!);
+ expect(invoicePdf.status()).toBe(200);
+ expect(invoicePdf.headers()['content-type']).toContain('application/pdf');
+ await page.locator('input[name=amount]').fill('400');
+ await page.locator('select[name=method]').selectOption('cash');
+ await page.getByRole('button',{name:'Record payment',exact:true}).click();
+ await expect(page.getByRole('link',{name:'View receipt'})).toBeVisible();
+ await page.getByRole('link',{name:'View receipt'}).click();
+ await expect(page.getByText('PAYMENT RECEIPT',{exact:true})).toBeVisible();
+ const receiptPdf=await page.request.get((await page.getByRole('link',{name:'Download PDF',exact:true}).getAttribute('href'))!);
+ expect(receiptPdf.status()).toBe(200);
+ expect(receiptPdf.headers()['content-type']).toContain('application/pdf');
+ await page.locator('.workspace-nav').getByRole('link',{name:'Employees',exact:true}).click();
+ await page.getByRole('link',{name:'Add employee',exact:true}).click();
+ await page.getByLabel('Full name',{exact:true}).fill('Test Employee');
+ await page.getByLabel('Staff ID',{exact:true}).fill('EMP-TEST-1');
+ await page.getByLabel('Basic salary',{exact:true}).fill('5000');
+ await page.getByRole('button',{name:'Save employee',exact:true}).click();
+ await page.locator('.workspace-nav').getByRole('link',{name:'Payroll',exact:true}).click();
+ await page.getByRole('link',{name:'New payslip',exact:true}).click();
+ await page.getByRole('button',{name:'Save draft',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Issue payslip',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Issue payslip',exact:true}).click();
+ await expect(page.getByRole('link',{name:'Download PDF',exact:true})).toBeVisible();
+ const payslipPdf=await page.request.get((await page.getByRole('link',{name:'Download PDF',exact:true}).getAttribute('href'))!);
+ expect(payslipPdf.status()).toBe(200);
+ expect(payslipPdf.headers()['content-type']).toContain('application/pdf');
  await page.locator('.workspace-nav').getByRole('link',{name:'Manage businesses'}).click();
  await page.getByRole('link',{name:'Add business',exact:true}).click();
  await page.getByLabel('Business name').fill('Second Studio');
- await page.getByLabel('Country',{exact:true}).selectOption('United Kingdom');
- await page.getByLabel('Default currency').selectOption('GBP');
+ await page.locator('select[name=country]').selectOption('United Kingdom');
+ await page.locator('select[name=currency]').selectOption('GBP');
  await page.getByRole('button',{name:'Create business',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Second Studio',exact:true})).toBeVisible();
  await expect(page.getByLabel('Switch business')).toBeVisible();
