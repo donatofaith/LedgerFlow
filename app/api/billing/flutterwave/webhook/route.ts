@@ -1,0 +1,4 @@
+import {validWebhookHash} from '../../../../../lib/flutterwave-validation.mjs';
+import {checkoutEnabled,verifyCheckout} from '../../../../../lib/flutterwave';
+export const runtime='nodejs';
+export async function POST(req:Request){if(!checkoutEnabled())return new Response('Unavailable',{status:503});if(!validWebhookHash(req.headers.get('verif-hash'),process.env.FLUTTERWAVE_WEBHOOK_SECRET))return new Response('Unauthorized',{status:401});try{const raw=await req.text();if(raw.length>100000)return new Response('Too large',{status:413});const payload=JSON.parse(raw);if(payload.event==='charge.completed'&&payload.data?.status==='successful'){const result=await verifyCheckout(String(payload.data.id));if(result==='invalid')return new Response('Verification mismatch',{status:400})}return new Response('OK')}catch{return new Response('Retry',{status:503})}}
