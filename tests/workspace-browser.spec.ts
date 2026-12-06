@@ -17,3 +17,45 @@ for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
  expect(denied.status()).toBe(401);
  });
 }
+
+test('authenticated onboarding, business switching and customer creation',async({page,request})=>{
+ // Only on the disposable CI database. No external email or live credentials.
+ const pg=await import('pg');
+ const url=process.env.DATABASE_URL;
+ if(!url||new URL(url).hostname!=='127.0.0.1'||new URL(url).pathname!=='/ledgerflow_test')throw Error('Local disposable database required');
+ const email='browser-onboarding@example.invalid',password='LocalTestPassword123!';
+ const signup=await request.post('/api/auth/sign-up/email',{data:{name:'Workspace Test',email,password},headers:{origin:'http://127.0.0.1:3000'}});
+ expect(signup.ok()).toBeTruthy();
+ const db=new pg.Client({connectionString:url});await db.connect();
+ try{await db.query('update "user" set "emailVerified"=true where email=$1',[email])}finally{await db.end()}
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto('/auth');
+ await page.getByPlaceholder('you@company.com').fill(email);
+ await page.getByPlaceholder('Your password',{exact:true}).fill(password);
+ await page.getByRole('button',{name:'Sign in',exact:true}).last().click();
+ await expect(page).toHaveURL(/\/workspace/);
+ await expect(page.locator('.workspace-nav').getByRole('link',{name:'Create your first business'})).toBeVisible();
+ await expect(page.locator('.workspace-nav').getByText('No business yet')).toHaveCount(0);
+ await page.locator('.workspace-nav').getByRole('link',{name:'Create your first business'}).click();
+ await page.getByLabel('Business name').fill('Test Studio');
+ await page.getByLabel('Country',{exact:true}).selectOption('Nigeria');
+ await page.getByLabel('Default currency').selectOption('NGN');
+ await page.getByRole('button',{name:'Create business',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Test Studio',exact:true})).toBeVisible();
+ await expect(page.locator('.workspace-business-current')).toContainText('Test Studio');
+ const first=new URL(page.url()).searchParams.get('business');
+ await page.locator('.workspace-nav').getByRole('link',{name:'Customers',exact:true}).click();
+ await page.getByLabel('Customer name').fill('Test Customer');
+ await page.getByRole('button',{name:'Save customer'}).click();
+ await expect(page.getByText('Test Customer',{exact:true})).toBeVisible();
+ await page.locator('.workspace-nav').getByRole('link',{name:'Manage businesses'}).click();
+ await page.getByRole('link',{name:'Add business',exact:true}).click();
+ await page.getByLabel('Business name').fill('Second Studio');
+ await page.getByLabel('Country',{exact:true}).selectOption('United Kingdom');
+ await page.getByLabel('Default currency').selectOption('GBP');
+ await page.getByRole('button',{name:'Create business',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Second Studio',exact:true})).toBeVisible();
+ await expect(page.getByLabel('Switch business')).toBeVisible();
+ await page.getByLabel('Switch business').selectOption(first!);
+ await expect(page.getByRole('heading',{name:'Test Studio',exact:true})).toBeVisible();
+});

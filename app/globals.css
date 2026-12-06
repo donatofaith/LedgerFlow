@@ -56,3 +56,5 @@
 .invoice-filters{border:1px solid #d8e4e0;border-radius:10px;padding:12px}.invoice-filters summary{cursor:pointer;font-size:13px;font-weight:650;color:#087f6b}.invoice-filters input{min-width:0}
 
 .document-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;margin:16px 0}.document-preview-link{border:1px solid #087f6b;border-radius:9px;padding:11px 18px;color:#087f6b;font-size:13px;font-weight:650;text-align:center}@media(max-width:480px){.document-actions>*{flex:1;white-space:nowrap}}
+
+.workspace-business-current{display:grid;gap:4px;background:#f5f9f7;border:1px solid #d8e4e0;border-radius:12px;padding:12px 14px;overflow-wrap:anywhere}.workspace-business-current strong{font-size:14px;color:#13263a}.workspace-business-current span{font-size:11px;color:#536b62}
