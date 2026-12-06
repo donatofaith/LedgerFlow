@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile,readdir} from 'node:fs/promises';
+import pg from 'pg';
+const url=process.env.TEST_DATABASE_URL;
+test('isolated PostgreSQL migrations and financial integrity', {skip:!url}, async()=>{
+ const endpoint=new URL(url);
+ if(!['localhost','127.0.0.1'].includes(endpoint.hostname)||endpoint.pathname!=='/ledgerflow_test')throw Error('Tests require a disposable local ledgerflow_test database');
+ const client=new pg.Client({connectionString:url});await client.connect();
+ try {
+ const existing=await client.query("select count(*)::int as n from information_schema.tables where table_schema='public'");
+ assert.equal(existing.rows[0].n,0,'Integration database must start empty');
+ const migrations=(await readdir('db/migrations')).filter(x=>x.endsWith('.sql')).sort();
+ for(const name of migrations)await client.query(await readFile('db/migrations/'+name,'utf8'));
+ await client.query('BEGIN');
+ const one=async(q,args=[]) => (await client.query(q,args)).rows[0];
+ async function reject(q,args,code){await client.query('SAVEPOINT rejected');try{await assert.rejects(client.query(q,args),e=>e.code===code)}finally{await client.query('ROLLBACK TO SAVEPOINT rejected');await client.query('RELEASE SAVEPOINT rejected')}}
+ await client.query('insert into "user"(id,name,email,"emailVerified") values ($1,$2,$3,true),($4,$5,$6,true)',['test-a','Test A','a@example.invalid','test-b','Test B','b@example.invalid']);
+ const a=(await one("insert into business(owner_id,name,country,currency) values ('test-a','A','Nigeria','NGN') returning id")).id;
+ const b=(await one("insert into business(owner_id,name,country,currency) values ('test-b','B','Nigeria','NGN') returning id")).id;
+ const c=(await one("insert into customer(business_id,owner_id,name) values ($1,'test-a','Customer') returning id",[a])).id;
+ await reject("insert into customer(business_id,owner_id,name) values ($1,'test-a','Wrong owner')",[b],'23503');
+ const makeInvoice="insert into invoice(business_id,owner_id,customer_id,currency,issue_date,due_date,items,total_minor) values ($1,$2,$3,'NGN','2026-12-01','2026-12-31','[]',10000) returning id";
+ await reject(makeInvoice,[b,'test-b',c],'23503');
+ const i=(await one(makeInvoice,[a,'test-a',c])).id;
+ await client.query("update invoice set state='issued',number='INV-000001',snapshot='{}',issued_at=now() where id=$1",[i]);
+ await reject("update invoice set total_minor=1 where id=$1",[i],'P0001');
+ await reject("delete from invoice where id=$1",[i],'P0001');
+ const draft=(await one(makeInvoice,[a,'test-a',c])).id;
+ await client.query("update invoice set revises_id=$1 where id=$2",[i,draft]);
+ const second=(await one(makeInvoice,[a,'test-a',c])).id;
+ await reject("update invoice set revises_id=$1 where id=$2",[i,second],'23505');
+ await client.query("update invoice set state='cancelled',cancelled_at=now(),updated_at=now() where id=$1",[i]);
+ assert.equal((await one("select total_minor,state from invoice where id=$1",[i])).state,'cancelled');
+ const e=(await one("insert into employee(business_id,owner_id,name,staff_id,currency) values ($1,'test-a','Employee','EMP-1','NGN') returning id",[a])).id;
+ await reject("insert into employee(business_id,owner_id,name,staff_id,currency) values ($1,'test-a','Duplicate','emp-1','NGN')",[a],'23505');
+ const makePay="insert into payslip(business_id,owner_id,employee_id,currency,period_type,period_start,period_end,payment_date,basic_minor,earnings,deductions,gross_minor,deduction_minor,net_minor) values ($1,$2,$3,'NGN','monthly','2026-12-01','2026-12-31','2026-12-31',100,'[]','[]',100,20,$4) returning id";
+ await reject(makePay,[b,'test-b',e,80],'23503');await reject(makePay,[a,'test-a',e,81],'23514');
+ const p=(await one(makePay,[a,'test-a',e,80])).id;
+ await client.query("update payslip set state='issued',number='PAY-000001',snapshot='{}',issued_at=now() where id=$1",[p]);
+ await reject("update payslip set notes='changed' where id=$1",[p],'P0001');
+ const p2=(await one(makePay,[a,'test-a',e,80])).id;
+ await reject("update payslip set state='issued',number='PAY-000002',snapshot='{}',issued_at=now() where id=$1",[p2],'23505');
+ await client.query("update payslip set revises_id=$1 where id=$2",[p,p2]);
+ await client.query("update payslip set state='cancelled',cancelled_at=now() where id=$1",[p]);
+ await client.query("update payslip set state='issued',number='PAY-000002',snapshot='{}',issued_at=now() where id=$1",[p2]);
+ assert.equal((await one("select count(*)::int as n from payslip where business_id=$1 and state='issued'",[a])).n,1);
+ assert.equal((await one("select usd_monthly_minor from subscription_plan where code='professional'")).usd_monthly_minor,500);
+ await client.query('ROLLBACK');
+ }finally{await client.end()}
+});
