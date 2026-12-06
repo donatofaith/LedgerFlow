@@ -54,3 +54,5 @@
 .membership-plan{background:#13263a;color:#f3e7d3;padding:32px;border-radius:16px;text-align:center}.membership-plan h2{font-family:var(--workspace-display),Georgia,serif;font-size:40px;margin:8px 0}.membership-plan>p:last-child{font-size:14px;color:#c4d8d0}.membership-usage{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid #d8e4e0;padding:18px 0}.membership-usage p{font-size:12px;color:#52665f}.membership-usage progress{display:block;max-width:110px;accent-color:#087f6b;margin-top:8px}
 
 .invoice-filters{border:1px solid #d8e4e0;border-radius:10px;padding:12px}.invoice-filters summary{cursor:pointer;font-size:13px;font-weight:650;color:#087f6b}.invoice-filters input{min-width:0}
+
+.document-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;margin:16px 0}.document-preview-link{border:1px solid #087f6b;border-radius:9px;padding:11px 18px;color:#087f6b;font-size:13px;font-weight:650;text-align:center}@media(max-width:480px){.document-actions>*{flex:1;white-space:nowrap}}

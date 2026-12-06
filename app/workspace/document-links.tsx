@@ -1,0 +1,2 @@
+import Link from 'next/link';
+export default function DocumentLinks({kind,id,business}:{kind:'invoice'|'receipt'|'payslip';id:string;business:string}){const url='/api/documents/'+kind+'/'+encodeURIComponent(id)+'?business='+encodeURIComponent(business);return <div className="document-actions"><Link href={url+'&preview=1'} target="_blank" rel="noopener noreferrer" className="document-preview-link">Preview PDF</Link><a href={url} className="auth-submit">Download PDF</a></div>}
