@@ -96,3 +96,5 @@ test('authenticated onboarding, business switching and customer creation',async(
  await page.getByLabel('Switch business').selectOption(first!);
  await expect(page.getByRole('heading',{name:'Test Studio',exact:true})).toBeVisible();
 });
+
+for(const width of [390,1440]){test('landing pricing and responsive layout '+width,async({page})=>{await page.setViewportSize({width,height:900});await page.goto('/');await expect(page.getByRole('heading',{name:/Good work deserves/})).toBeVisible();await expect(page.locator('#how-it-works')).toBeVisible();await page.getByRole('button',{name:'Yearly',exact:true}).click();await expect(page.locator('#pricing')).toContainText('$60');await page.getByRole('button',{name:'Monthly',exact:true}).click();await expect(page.locator('#pricing')).toContainText('$5');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy()})}
