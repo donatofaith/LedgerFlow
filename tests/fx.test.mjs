@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {convertNgnMinor,validRate} from '../lib/fx-math.mjs';
+test('NGN conversion follows USD base in kobo',()=>{assert.equal(convertNgnMinor(500,1400),700000);assert.equal(convertNgnMinor(500,3000),1500000);assert.equal(convertNgnMinor(1500,1400),2100000);assert.equal(convertNgnMinor(6000,1400),8400000);assert.throws(()=>convertNgnMinor(500,NaN))});
+test('stale and invalid exchange rates rejected',()=>{const now=Date.now();assert.equal(validRate(1400,now/1000,now),true);assert.equal(validRate(1400,now/1000-49*3600,now),false);assert.equal(validRate(-1,now/1000,now),false)});

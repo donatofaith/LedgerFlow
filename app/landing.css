@@ -17,3 +17,5 @@
 @keyframes lf-book-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @media(max-width:760px){.lf-header{margin-bottom:-62px}.lf-hero{padding-top:115px}.lf-scene{height:330px;margin-top:12px;overflow:hidden}.lf-ledger-object{width:660px;max-width:none;left:50%;bottom:-8px;transform:translateX(-50%);animation:none}.lf-invoice{width:210px;left:calc(50% - 105px);top:11px}.lf-receipt{width:163px;left:calc(50% - 160px);top:75px}.lf-payslip{width:163px;left:calc(50% + 1px);top:75px}.lf-scene-note{bottom:1px}}
 @media(prefers-reduced-motion:reduce){.lf-ledger-object{animation:none}}
+
+.lf-currencies{display:flex;justify-content:center;gap:8px;margin:0 auto 14px}.lf-currencies button{display:inline-flex;align-items:center;gap:7px;border:1px solid #b7c6b2;border-radius:8px;padding:9px 14px;font-weight:750;font-size:12px;color:#315448;cursor:pointer}.lf-currencies button span{font-size:16px;font-weight:700}.lf-currencies button[aria-pressed=true]{background:#315448;color:#f3e7d3;border-color:#315448}.lf-price{white-space:normal;overflow-wrap:anywhere}.lf-price strong{font-size:clamp(26px,2.6vw,36px)}.lf-pricing .lf-note a{text-decoration:underline}
